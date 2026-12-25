@@ -1,0 +1,28 @@
+name: rdp
+on:
+  workflow_dispatch:
+
+jobs:
+  rdp:
+    runs-on: windows-latest
+    timeout-minutes: 350
+    steps:
+      - name: Enable RDP
+        run: |
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+          net user runneradmin "ZiadRdp!2026"
+
+      - name: Install Tailscale
+        run: |
+          Invoke-WebRequest -Uri "https://pkgs.tailscale.com/stable/tailscale-setup-latest.exe" -OutFile "$env:TEMP\ts.exe"
+          Start-Process -FilePath "$env:TEMP\ts.exe" -ArgumentList "/quiet" -Wait
+
+      - name: Connect Tailscale
+        run: |
+          & "C:\Program Files\Tailscale\tailscale.exe" up --authkey ${{ secrets.TAILSCALE_AUTHKEY }} --hostname gh-rdp --unattended
+          & "C:\Program Files\Tailscale\tailscale.exe" ip -4
+
+      - name: Keep alive
+        run: |
+          for ($i=0; $i -lt 340; $i++) { Start-Sleep -Seconds 60 }
